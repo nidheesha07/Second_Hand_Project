@@ -1,10 +1,46 @@
-from flask import Flask
+import sqlite3
+import os
+from flask import Flask, g
 
 app = Flask(__name__)
+app.secret_key = "change-this-secret-key-later"
+
+DATABASE = "marketplace.db"
+
+
+def get_db():
+    # Reuses one database connection per request instead of opening a new one every time
+    db = getattr(g, "_database", None)
+    if db is None:
+        db = g._database = sqlite3.connect(DATABASE)
+        db.row_factory = sqlite3.Row
+    return db
+
+
+@app.teardown_appcontext
+def close_connection(exception):
+    # Closes the database connection when the request is finished
+    db = getattr(g, "_database", None)
+    if db is not None:
+        db.close()
+
+
+def init_db():
+    # Only creates the database file if it doesn't already exist
+    if not os.path.exists(DATABASE):
+        with app.app_context():
+            db = get_db()
+            with open("schema.sql", "r") as f:
+                db.executescript(f.read())
+            db.commit()
+        print("Database created: marketplace.db")
+
 
 @app.route("/")
 def home():
-    return "Hello, world! Flask is working."
+    return "Database setup ready."
+
 
 if __name__ == "__main__":
+    init_db()
     app.run(debug=True)
