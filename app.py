@@ -1,6 +1,9 @@
 import sqlite3
 import os
 from flask import Flask, g
+from flask import Flask, g, render_template, request, redirect, url_for, session, flash
+from werkzeug.security import generate_password_hash, check_password_hash
+
 
 app = Flask(__name__)
 app.secret_key = "change-this-secret-key-later"
