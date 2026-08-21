@@ -39,6 +39,38 @@ def init_db():
         print("Database created: marketplace.db")
 
 
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        if username == "" or password == "":
+            flash("Please fill in both username and password.")
+            return redirect(url_for("register"))
+
+        db = get_db()
+        existing = db.execute(
+            "SELECT id FROM users WHERE username = ?", (username,)
+        ).fetchone()
+
+        if existing:
+            flash("That username is already taken. Please choose another.")
+            return redirect(url_for("register"))
+
+        password_hash = generate_password_hash(password)
+        db.execute(
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+            (username, password_hash),
+        )
+        db.commit()
+
+        flash("Account created! Please log in.")
+        return redirect(url_for("login"))
+
+    return render_template("register.html")
+
+
 @app.route("/")
 def home():
     return "Database setup ready."
