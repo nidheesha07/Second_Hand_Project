@@ -140,3 +140,59 @@ def home():
 if __name__ == "__main__":
     init_db()
     app.run(debug=True)
+    
+    
+@app.route("/create", methods=["GET", "POST"])
+def create_listing():
+    if "user_id" not in session:
+        flash("Please log in to create a listing.")
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        category = request.form.get("category", "")
+        price = request.form.get("price", "").strip()
+
+        if title == "" or description == "" or category not in CATEGORIES or price == "":
+            flash("Please fill in all fields correctly.")
+            return redirect(url_for("create_listing"))
+
+        try:
+            price_value = float(price)
+            if price_value < 0:
+                raise ValueError
+        except ValueError:
+            flash("Price must be a valid positive number.")
+            return redirect(url_for("create_listing"))
+
+        db = get_db()
+        db.execute(
+            """INSERT INTO products (title, description, category, price, seller_id)
+               VALUES (?, ?, ?, ?, ?)""",
+            (title, description, category, price_value, session["user_id"]),
+        )
+        db.commit()
+
+        flash("Listing created!")
+        return redirect(url_for("home"))
+
+    return render_template("create_listing.html", categories=CATEGORIES)
+
+@app.route("/product/<int:product_id>")
+def product_detail(product_id):
+    db = get_db()
+    product = db.execute(
+        """SELECT products.*, users.username AS seller_name
+           FROM products JOIN users ON products.seller_id = users.id
+           WHERE products.id = ?""",
+        (product_id,),
+    ).fetchone()
+
+    if product is None:
+        flash("That listing does not exist.")
+        return redirect(url_for("home"))
+
+    is_owner = session.get("user_id") == product["seller_id"]
+
+    return render_template("product_detail.html", product=product, is_owner=is_owner)
