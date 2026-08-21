@@ -100,10 +100,42 @@ def logout():
     flash("You have been logged out.")
     return redirect(url_for("home"))
 
+CATEGORIES = ["Electronics", "Furniture", "Clothing", "Books", "Vehicles", "Other"]
+
+
 @app.route("/")
 def home():
-    return "Database setup ready."
+    search = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip()
 
+    db = get_db()
+    query = """
+        SELECT products.*, users.username AS seller_name
+        FROM products
+        JOIN users ON products.seller_id = users.id
+        WHERE 1 = 1
+    """
+    params = []
+
+    if search:
+        query += " AND products.title LIKE ?"
+        params.append(f"%{search}%")
+
+    if category and category in CATEGORIES:
+        query += " AND products.category = ?"
+        params.append(category)
+
+    query += " ORDER BY products.created_at DESC"
+
+    products = db.execute(query, params).fetchall()
+
+    return render_template(
+        "index.html",
+        products=products,
+        categories=CATEGORIES,
+        search=search,
+        selected_category=category,
+    )
 
 if __name__ == "__main__":
     init_db()
